@@ -1,3 +1,4 @@
+import re
 import json
 import urllib.request
 
@@ -11,4 +12,6 @@ apod = data[0] if isinstance(data, list) else data
 print("Title:", apod.get("title"))
 print("Date:", apod.get("date"))
 print("Link:", apod.get("hdurl") or apod.get("url"))
-print("Explanation:", apod.get("explanation"))
+raw_explanation = apod.get("explanation", "")
+clean_explanation = re.sub(r"<[^>]+>", "", raw_explanation).strip()
+print("\nExplanation:\n", clean_explanation)
