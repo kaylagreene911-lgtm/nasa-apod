@@ -1,13 +1,28 @@
-import re
-import os
 import json
+import os
+import re
+import sys
+import urllib.error
 import urllib.request
 
 URL = "https://science.nasa.gov/wp-json/wp/v2/apod-basic"
 
-with urllib.request.urlopen(URL, timeout=10) as response:
-    raw_text = response.read().decode("utf-8")
-    data = json.loads(raw_text)
+try:
+    with urllib.request.urlopen(URL, timeout=10) as response:
+        raw_text = response.read().decode("utf-8")
+        data = json.loads(raw_text)
+except urllib.error.HTTPError as e:
+    print(f"HTTP error from NASA API: {e.code} {e.reason}")
+    sys.exit(1)
+except urllib.error.URLError as e:
+    print(f"Network error contacting NASA API: {e.reason}")
+    sys.exit(1)
+except TimeoutError:
+    print("Request to NASA API timed out.")
+    sys.exit(1)
+except json.JSONDecodeError as e:
+    print(f"Failed to parse JSON from NASA API: {e}")
+    sys.exit(1)
 
 apod = data[0] if isinstance(data, list) else data
 print("Title:", apod.get("title"))
@@ -21,15 +36,18 @@ entry = {
     "date": apod.get("date", ""),
     "title": apod.get("title", ""),
     "url": apod.get("url", ""),
-    "eplanation": clean_explanation,
+    "explanation": clean_explanation,
 }
 
 archive_file = "apod_archive.json"
 
 if os.path.exists(archive_file):
-    with open(archive_file, "r", encoding="utf-8") as f:
-        archive = json.load(f)
-
+    try:
+        with open(archive_file, "r", encoding="utf-8") as f:
+            archive = json.load(f)
+    except json.JSONDecodeError as e:
+        print(f"Failed to parse existing archive {archive_file}: {e}")
+        sys.exit(1)
 else:
     archive = {}
 
@@ -41,4 +59,4 @@ else:
     archive[date_key] = entry
     with open(archive_file, "w", encoding="utf-8") as f:
         json.dump(archive, f, indent=2)
-    print(f"\nSaved {date_key} to  {archive_file}")
+    print(f"\nSaved {date_key} to {archive_file}")
