@@ -1,65 +1,50 @@
 # NASA APOD Viewer & Archiver
 
-A lightweight Python script that fetches NASA's daily Astronomy Picture of the Day (APOD), strips HTML formatting from the explanation, prints the result in the terminal, and saves entries to a local JSON archive without duplicates.
+A zero-dependency Python CLI tool that fetches NASA's daily Astronomy Picture of the Day (APOD), strips HTML tags from the explanation, prints the result to the terminal, and archives entries to a local JSON file without duplicates.
 
-## Features
-
-- **Live API fetch:** Pulls daily data from NASA's public APOD endpoint (`https://science.nasa.gov/wp-json/wp/v2/apod-basic`) using Python's standard library (`urllib.request`, `json`).
-- **Text cleanup:** Strips raw HTML tags from the explanation text using regular expressions (`re`).
-- **Local JSON archiving:** Stores entries in `apod_archive.json`, keyed by date (`YYYY-MM-DD`).
-- **Deduplication:** Checks if today's date is already archived before writing, so rerunning the script won't create duplicate records.
-- **No external dependencies:** Runs with built-in Python modules only.
+## What It Does
+- **Fetches live APOD data** from `https://science.nasa.gov/wp-json/wp/v2/apod-basic` using `urllib.request.urlopen(..., timeout=10)`.
+- **Handles list or object responses** (`data[0] if isinstance(data, list) else data`).
+- **Cleans HTML markup** from the explanation field with `re.sub(r"<[^>]+>", "", raw_explanation).strip()`.
+- **Prints summary output** in the terminal (`Title`, `Date`, `Link` preferring `hdurl` over `url`, and cleaned `Explanation`).
+- **Archives with deduplication** into `apod_archive.json`, keyed by date (`YYYY-MM-DD`). Rerunning on the same date skips writing and prints `Already archived: YYYY-MM-DD`.
+- **Handles errors cleanly** with `try`/`except` blocks for `HTTPError`, `URLError`, `TimeoutError`, and `json.JSONDecodeError`, exiting with status code `1`.
 
 ## Project Structure
-
 ```text
 nasa-apod/
 ├── apod_viewer.py      # Fetches, cleans, displays, and archives APOD data
-├── apod_archive.json   # Local JSON archive keyed by date
+├── apod_archive.json   # Local JSON archive keyed by YYYY-MM-DD
 └── README.md
 ```
 
-## How to Run
+## CLI Usage
+There are no command-line flags or external packages to install. Run the script directly from the repository root:
 
-1. **Clone the repository:**
+1. Clone the repository:
    ```bash
-   git clone [https://github.com/kaylagreene911-lgtm/nasa-apod.git](https://github.com/kaylagreene911-lgtm/nasa-apod.git)
+   git clone https://github.com/kaylagreene911-lgtm/nasa-apod.git
    cd nasa-apod
    ```
+2. Run the script:
+   - **macOS / Linux:** `python3 apod_viewer.py`
+   - **Windows:** `py apod_viewer.py`
 
-2. **Run the script (Windows):**
-   ```powershell
-   py apod_viewer.py
-   ```
-   *(On macOS/Linux, use `python3 apod_viewer.py`.)*
+Running a second time on the same day checks `if date_key in archive:` and outputs `Already archived: YYYY-MM-DD` instead of overwriting the record.
 
-3. **Verify deduplication:** Run the script a second time on the same day. Instead of saving a duplicate, it prints `Already archived: YYYY-MM-DD`.
+## JSON Archive Behavior
+If `apod_archive.json` already exists, the script loads it with `json.load`; otherwise it initializes an empty dictionary. New entries are written with `json.dump(..., indent=2)` under the `YYYY-MM-DD` key using these fields:
+- `date` (`apod.get("date", "")`)
+- `title` (`apod.get("title", "")`)
+- `url` (`apod.get("url", "")`)
+- `explanation` (cleaned explanation text)
 
-## Sample Output
+## Tech Stack
+- **Language:** Python 3.x (standard library only — no `requirements.txt` needed)
+- **Modules used:** `re`, `os`, `sys`, `json`, `urllib.request`, `urllib.error`
+- **Storage:** Local JSON (`apod_archive.json`)
 
-```text
-Title: NGC 1365: The Great Barred Spiral Galaxy
-Date: 2026-12-21
-Link: [https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/NGC1365_Bayliss.jpg](https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/NGC1365_Bayliss.jpg)
-
-Explanation:
- Explanation: Have you heard of island universes? They are called galaxies now. The featured image shows foreground stars in the Milky Way, and galaxy NGC 1365, called the Great Barred Spiral Galaxy, like an island surrounded by emptier space where the stars are scattered thinly. However, it is not completely isolated, as it is part of the Fornax Cluster of Galaxies. The central bar is easily visible (compare it with the Whirlpool Galaxy), but this could be a double-barred galaxy. The bar drives gas into an accretion disk that feeds and spins up its central supermassive black hole. X-ray observations tell us that this black hole is spinning close to the speed of light. More recently, infrared observations pierced through the dust to show details of intense star formation at a rate 10 times higher than in our Milky Way. This galaxy is roughly 60 million light-years away from us, a faraway island in the cosmic ocean. Tomorrow's image: what's next?
-
-Saved 2026-12-21 to apod_archive.json
-```
-
-On a second run the same day:
-```text
-Already archived: 2026-12-21
-```
-
-## Requirements
-
-- Python 3.x (developed and tested on Python 3.14)
-- Active internet connection
-
-## Planned Improvements
-
-- Add `try`/`except` error handling for network timeouts (such as SSL handshake timeouts) and HTTP errors.
-- Refactor the script into reusable functions (`fetch_apod`, `clean_text`, `save_to_archive`).
-- Optionally download the daily APOD image to a local `images/` folder.
+## Next Improvements
+- Refactor into reusable functions (`fetch_apod`, `clean_text`, `save_to_archive`).
+- Optionally store `hdurl` in `apod_archive.json` to match terminal output.
+- Add optional local image downloading into an `images/` folder.
